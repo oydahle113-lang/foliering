@@ -1,5 +1,7 @@
 'use strict';
 (()=>{
+const SUPABASE_URL = 'https://fgcqmrjxiwocxmocmavl.supabase.co/rest/v1/';
+const SUPABASE_KEY = 'sb_publishable_8UzHr-f2R0APQKxR_fwhUw_JqTNXSfI';
 const KEY='folieplan_v1', names=['Panser','Tak','Fordør venstre','Bakdør venstre','Forskjerm venstre','Bakskjerm venstre','Fordør høyre','Bakdør høyre','Forskjerm høyre','Bakskjerm høyre','Bakluke','Støtfanger foran','Støtfanger bak'];
 const $=id=>document.getElementById(id), now=()=>new Date().toISOString(), uid=()=>crypto.randomUUID?.()||String(Date.now()+Math.random());
 let db;try{db=JSON.parse(localStorage.getItem(KEY))||{projects:[],films:[]}}catch{db={projects:[],films:[]}};if(!Array.isArray(db.projects)||!Array.isArray(db.films))db={projects:[],films:[]};let current=null,selected=names[0],clock=null,measuringPhoto=-1,measurePoints=[],measureImage=null;
