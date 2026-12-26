@@ -1,0 +1,9 @@
+Familieappen 40.2.23.4 - testversjon
+1. Ta sikkerhetskopi av eksisterende app.js, index.html og Edge Function-koden.
+2. GitHub: erstatt app.js og index.html; Commit changes.
+3. Supabase > Edge Functions > kassalapp-priser > Code: erstatt kode med kassalapp-priser-v40-2-23-4.ts, Deploy.
+4. IKKE kjør SQL. IKKE legg API-nøkkel i filen. Behold KASSALAPP_API_KEY som secret i Supabase.
+5. Test GTIN 7622400646089. Hvis ingen treff: skriv Freia Selskaps Sjokolade i navnefeltet for nytt søk.
+6. Se Edge Function Logs ved feil. Ukjente produkter blir aldri automatisk tilordnet GTIN ut fra bare navn.
+Begrensning: Kassalapp sitt søke-API kan returnere tomme resultater for GTIN; dette er ikke garantert løst uten verifisert API-endepunkt. Prisvisning krever at API returnerer samme GTIN og lesbare priser.
+Testet: JS-syntaks og ZIP-integritet. Ikke live mot Supabase/Kassalapp/iPhone.
