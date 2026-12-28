@@ -1,0 +1,135 @@
+<!doctype html><html lang="no"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>FoliePlan | Kjøretøy 360°</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0d1726;color:#e9f2fb;font:16px system-ui,Arial}header{padding:20px max(16px,calc((100vw - 1100px)/2));background:#15263c}h1{margin:0;font-size:25px}header p{margin:5px 0;color:#abc2d6}main{max-width:1100px;margin:auto;padding:16px}.layout{display:grid;grid-template-columns:minmax(0,1fr) 265px;gap:16px}.panel{background:#182b42;border:1px solid #34506b;border-radius:16px;padding:15px}#stage{height:min(65vh,610px);min-height:330px;position:relative;overflow:hidden;border-radius:12px;background:radial-gradient(circle at 50% 35%,#2e4b68,#0d1b2d 75%)}canvas{display:block;width:100%;height:100%;touch-action:none}#hint{position:absolute;left:12px;bottom:10px;background:#0c1c2bbd;padding:8px 10px;border-radius:8px;font-size:13px;pointer-events:none}label{display:block;font-weight:650;margin:14px 0 6px}select,input[type=color]{width:100%;min-height:44px;border:1px solid #7192ac;border-radius:9px;background:#0f2032;color:#fff;padding:9px}input[type=color]{padding:4px}button{border:1px solid #6389a8;border-radius:9px;padding:10px 13px;min-height:44px;background:#284761;color:#fff;cursor:pointer}button:hover{background:#365d7e}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #f8c44d}.buttons{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.primary{background:#087b66;border-color:#17ad91}.wide{grid-column:1/-1}.muted{color:#b6c9d9;font-size:13px;line-height:1.5}#status{min-height:25px;color:#a7efdd}#fallback{display:none;padding:30px;text-align:center}@media(max-width:720px){.layout{grid-template-columns:1fr}#stage{height:53vh;min-height:310px}.panel{padding:12px}}
+.measure{margin-top:16px}.measure h2{font-size:19px;margin:0 0 8px}.measure-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.measure input{width:100%;min-height:44px;border:1px solid #7192ac;border-radius:9px;background:#0f2032;color:#fff;padding:9px}.measure #measureList{max-height:260px;overflow:auto;margin-top:12px}.measure-row{display:flex;justify-content:space-between;gap:8px;border-bottom:1px solid #38536a;padding:8px 0;font-size:13px}.measure-row button{min-height:32px;padding:4px 8px}.measure-row span{flex:1}@media(max-width:420px){.measure-grid{grid-template-columns:1fr}}</style></head><body><header><h1>FoliePlan | Kjøretøy i 360°</h1><p>Velg kjøretøy, drei modellen og undersøk den fra alle sider.</p></header><main><div class="layout"><section class="panel"><div id="stage"><div id="hint">Trykk på en karosseridel for mål · Dra for å rotere · Knip for zoom</div><div id="fallback">Kunne ikke laste 3D-motoren. Åpne filen med internettforbindelse.</div></div><p class="muted">Dette er forenklede demonstrasjonsmodeller, ikke målrette bilmodeller eller produksjonsgrunnlag for foliekapping.</p></section><aside class="panel"><label for="vehicle">Velg kjøretøy</label><select id="vehicle"><option value="sedan">Personbil / sedan</option><option value="suv">SUV</option><option value="van">Varebil</option><option value="transporter">Volkswagen Transporter (forenklet)</option><option value="hilux">Toyota Hilux (forenklet)</option><option value="rav4">Toyota RAV4 (forenklet)</option><option value="sprinter">Mercedes-Benz Sprinter (forenklet)</option><option value="transit">Ford Transit (forenklet)</option><option value="landcruiser">Toyota Land Cruiser (forenklet)</option><option value="amarok">Volkswagen Amarok (forenklet)</option><option value="pickup">Pickup</option><option value="truck">Lastebil</option><option value="bus">Buss</option></select><label for="paint">Kjøretøyfarge</label><input id="paint" type="color" value="#33a6d9"><label for="view">Kameravinkel</label><select id="view"><option value="perspective">Skrått forfra</option><option value="front">Forfra</option><option value="back">Bakfra</option><option value="left">Venstre side</option><option value="right">Høyre side</option><option value="top">Ovenfra</option></select><div class="buttons"><button id="left" type="button">↶ 45°</button><button id="right" type="button">45° ↷</button><button id="auto" class="primary wide" type="button" aria-pressed="false">Start automatisk rotasjon</button><button id="reset" class="wide" type="button">Tilbakestill visning</button></div><p id="status" role="status" aria-live="polite"></p><p class="muted">Modellen roteres fritt gjennom 360°. Du kan også se tak og underside ved å dra opp eller ned.</p><section class="measure panel"><h2>Mål per karosseridel</h2><p class="muted">Registrer faktisk kappemål i cm. Tomme felt betyr at målene ikke er kjent. Målene lagres lokalt på denne enheten og er ikke fabrikkmål.</p><label for="part">Karosseridel</label><select id="part"></select><div class="measure-grid"><div><label for="partLength">Lengde (cm)</label><input id="partLength" type="number" min="0" max="2000" step="0.1" inputmode="decimal" placeholder="Ikke målt"></div><div><label for="partWidth">Bredde (cm)</label><input id="partWidth" type="number" min="0" max="2000" step="0.1" inputmode="decimal" placeholder="Ikke målt"></div></div><div class="buttons"><button id="saveMeasure" class="primary" type="button">Lagre mål</button><button id="clearMeasure" type="button">Fjern mål</button></div><p id="partArea" aria-live="polite"></p><div id="measureList"></div><p id="measureTotal" aria-live="polite"></p></section></aside></div></main><script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js';
+const $=id=>document.getElementById(id),stage=$('stage');
+const PARTS=['Panser','Tak','Fordør venstre','Fordør høyre','Bakdør venstre','Bakdør høyre','Forskjerm venstre','Forskjerm høyre','Bakskjerm venstre','Bakskjerm høyre','Bakluke','Støtfanger foran','Støtfanger bak'];
+const MEASURE_KEY='folieplan-360-panel-measurements-v1';
+let measurements={};try{measurements=JSON.parse(localStorage.getItem(MEASURE_KEY))||{}}catch{measurements={}}
+function measureId(){return $('vehicle').value+'|'+$('part').value}
+function numField(id){const raw=$(id).value.trim().replace(',','.');if(!raw)return null;const n=Number(raw);return Number.isFinite(n)&&n>0&&n<=2000?n:null}
+function refreshMeasure(){highlightPanel();const x=measurements[measureId()];$('partLength').value=x?.length??'';$('partWidth').value=x?.width??'';updateArea();renderMeasurements()}
+function updateArea(){const a=numField('partLength'),b=numField('partWidth');$('partArea').textContent=a&&b?'Areal for valgt del: '+(a*b/10000).toLocaleString('nb-NO',{maximumFractionDigits:3})+' m²':'Fyll inn både lengde og bredde for å beregne areal.'}
+function renderMeasurements(){const box=$('measureList');box.replaceChildren();let sum=0,count=0;for(const part of PARTS){const x=measurements[$('vehicle').value+'|'+part];const row=document.createElement('div');row.className='measure-row';const label=document.createElement('span');label.textContent=part+' · '+(x?x.length+' × '+x.width+' cm':'Ikke målt');row.append(label);if(x){sum+=x.length*x.width/10000;count++}const button=document.createElement('button');button.type='button';button.textContent='Velg';button.addEventListener('click',()=>{$('part').value=part;refreshMeasure()});row.append(button);box.append(row)}$('measureTotal').textContent='Registrert areal: '+sum.toLocaleString('nb-NO',{maximumFractionDigits:3})+' m² for '+count+' av '+PARTS.length+' deler. Ikke inkludert kappemargin eller svinn.'}
+PARTS.forEach(name=>$('part').add(new Option(name,name)));
+$('part').addEventListener('change',refreshMeasure);
+for(const id of ['partLength','partWidth'])$(id).addEventListener('input',updateArea);
+$('saveMeasure').addEventListener('click',()=>{const a=numField('partLength'),b=numField('partWidth');if(!a||!b){$('partArea').textContent='Oppgi to positive mål mellom 0 og 2000 cm.';return}measurements[measureId()]={length:a,width:b};try{localStorage.setItem(MEASURE_KEY,JSON.stringify(measurements));refreshMeasure();$('status').textContent='Mål lagret for '+$('part').value+'.'}catch{$('partArea').textContent='Kunne ikke lagre målene lokalt.'}});
+$('clearMeasure').addEventListener('click',()=>{delete measurements[measureId()];try{localStorage.setItem(MEASURE_KEY,JSON.stringify(measurements));refreshMeasure()}catch{$('partArea').textContent='Kunne ikke lagre endringen.'}});
+
+const scene=new THREE.Scene();scene.background=new THREE.Color('#14263a');const camera=new THREE.PerspectiveCamera(42,1,.1,200);const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;stage.prepend(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdcecff,0x27374a,2.8));const sun=new THREE.DirectionalLight(0xffffff,2.6);sun.position.set(5,10,8);scene.add(sun);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(100,100),new THREE.MeshStandardMaterial({color:'#1a3043',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.72;scene.add(ground);const grid=new THREE.GridHelper(24,24,0x48677e,0x29445a);grid.position.y=-.71;scene.add(grid);
+let vehicle=new THREE.Group();scene.add(vehicle);let panelMeshes=[];let selectedPanel=null;let az=.65,el=.28,dist=12,drag=null,auto=false;const metal=(color,roughness=.48)=>new THREE.MeshStandardMaterial({color,metalness:.18,roughness});const glass=metal('#243e55',.19),dark=metal('#121a23',.86),silver=metal('#b7c6d2',.25),red=metal('#e6404b'),white=metal('#eaf5fb');let paint=metal('#33a6d9');
+function box(parent,w,h,d,x,y,z,mat){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m}
+function wheel(parent,x,z,r=.48){const tire=new THREE.Mesh(new THREE.CylinderGeometry(r,r,.26,24),dark);tire.rotation.x=Math.PI/2;tire.position.set(x,-.29,z);parent.add(tire);const hub=new THREE.Mesh(new THREE.CylinderGeometry(r*.53,r*.53,.27,24),silver);hub.rotation.x=Math.PI/2;hub.position.copy(tire.position);parent.add(hub)}
+function addPanelZones(p,L,W,roofL,roofH,roofX,bodyH){
+ panelMeshes=[];
+ function zone(name,w,h,d,x,y,z){const mat=new THREE.MeshBasicMaterial({color:0x20e2bc,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.userData.panelName=name;p.add(m);panelMeshes.push(m)}
+ const topY=bodyH/2+roofH-.08;
+ zone('Panser',Math.max(.65,(L/2-(roofX+roofL/2))*.9),.09,W*.87,(L/2+roofX+roofL/2)/2,bodyH/2+.01,0);
+ zone('Tak',roofL*.83,.10,W*.83,roofX,topY,0);
+ for(const side of [-1,1]){const suffix=side===1?'venstre':'høyre';const z=side*(W/2+.07);
+ zone('Fordør '+suffix,Math.min(1.05,roofL*.38),bodyH*.9,.08,roofX+roofL*.18,.18,z);
+ zone('Bakdør '+suffix,Math.min(.98,roofL*.34),bodyH*.9,.08,roofX-roofL*.24,.18,z);
+ zone('Forskjerm '+suffix,.72,bodyH*.8,.09,L/2-.78,.02,z);
+ zone('Bakskjerm '+suffix,.8,bodyH*.8,.09,-L/2+.72,.02,z);
+ }
+ zone('Bakluke',.10,Math.max(.45,bodyH),W*.85,-L/2-.11,.13,0);
+ zone('Støtfanger foran',.16,.24,W*.91,L/2+.15,-.34,0);
+ zone('Støtfanger bak',.16,.24,W*.91,-L/2-.15,-.34,0);
+ highlightPanel();
+}
+function highlightPanel(){selectedPanel=$('part').value;for(const m of panelMeshes)m.material.opacity=m.userData.panelName===selectedPanel?.42:0}
+const panelRay=new THREE.Raycaster(),panelPointer=new THREE.Vector2();
+function selectPanelAt(clientX,clientY){const rect=renderer.domElement.getBoundingClientRect();panelPointer.set((clientX-rect.left)/rect.width*2-1,-(clientY-rect.top)/rect.height*2+1);panelRay.setFromCamera(panelPointer,camera);const hits=panelRay.intersectObjects(panelMeshes,false);if(!hits.length)return;const part=hits[0].object.userData.panelName;$('part').value=part;refreshMeasure();$('status').textContent='Valgt i 3D: '+part+'. Registrer eller se målene til høyre.'}
+function buildToyota(type,p){
+ const hilux=type==='hilux',rav=type==='rav4',land=type==='landcruiser';
+ const L=hilux?6.15:rav?5.48:5.92,W=hilux?2.24:rav?2.22:2.38;
+ const front=L/2,rear=-L/2,axle=hilux?1.92:rav?1.73:1.87,r=hilux?.57:rav?.53:.61;
+ // Sculpted silhouette with a sloping bonnet, windscreen, cabin and rear body.
+ function profile(points,width,material,z=0){const sh=new THREE.Shape();sh.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)sh.lineTo(points[i][0],points[i][1]);sh.closePath();const g=new THREE.ExtrudeGeometry(sh,{depth:width,bevelEnabled:true,bevelThickness:.035,bevelSize:.045,bevelSegments:2,steps:1});const m=new THREE.Mesh(g,material);m.position.z=z-width/2;p.add(m);return m}
+ const hoodY=hilux?.54:rav?.48:.64,top=hilux?1.95:rav?1.89:2.24;
+ const cabinFront=hilux?.64:rav?.82:.78,cabinBack=hilux?-.95:rav?-1.85:-1.92;
+ const body=[ [rear,-.4],[front,-.4],[front,.22],[front-.2,hoodY-.04],[1.05,hoodY+.09],[cabinFront,hoodY+.08],[cabinFront-.18,top-.12],[cabinBack+.22,top],[cabinBack-.16,top-.05],[hilux?cabinBack-.2:rear+.28,hilux?hoodY+.18:top-.3],[rear+.06,hilux?.35:.58],[rear,.16] ];
+ profile(body,W,paint);
+ // Front/rear windscreens and dark side glazing; distinct rooflines for each Toyota.
+ const glassSide=metal('#173449',.16),trim=metal('#202c34',.55),chrome=metal('#aebec6',.22);
+ for(const side of [-1,1]){
+  const z=side*(W/2+.055);
+  const glazing=hilux?[[cabinBack+.08,top-.19],[cabinFront-.27,top-.2],[cabinFront+.02,hoodY+.27],[cabinBack-.04,hoodY+.27]]:
+   [[cabinBack+.1,top-.22],[cabinFront-.27,top-.22],[cabinFront+.03,hoodY+.29],[cabinBack-.18,rav?1.02:1.12]];
+  profile(glazing,.025,glassSide,z);
+  const pillarX=hilux?-.05:rav?-.45:-.48;
+  box(p,.065,top-hoodY-.33,.075,pillarX,(top+hoodY)/2+.05,z,paint);
+  box(p,.11,.16,.23,cabinFront+.1,hoodY+.38,side*(W/2+.18),trim); // mirrors
+  box(p,.10,.06,.16,cabinFront+.1,hoodY+.31,side*(W/2+.28),chrome);
+  for(const x of [-axle,axle]){wheel(p,x,side*(W/2+.14),r);
+   // broad wheel-arch surrounds, represented as segmented curved trim
+   for(let j=0;j<9;j++){const a=Math.PI*j/8,px=x+Math.cos(a)*(r+.14),py=-.29+Math.sin(a)*(r+.14);const arc=box(p,.17,.075,.075,px,py,z,trim);arc.rotation.z=a-Math.PI/2;}
+  }
+  const doors=hilux?[cabinBack+.12,cabinFront-.06]:rav?[-.98,.38]:[-1.05,.35];
+  for(const x of doors){box(p,.38,.035,.035,x,.20,z,chrome);box(p,.045,.13,.06,x+.22,.12,z,trim)}
+  box(p,L*.82,.09,.08,0,-.28,z,trim); // side sill
+ }
+ // Wrap-around grille, stacked LED-like lamps and bumper details.
+ const grille=box(p,.085,hilux?.47:rav?.39:.58,W*.68,front+.07,.07,0,trim);
+ for(let j=-3;j<=3;j++)box(p,.1,.023,W*.58,front+.13,.06+j*.058,0,chrome);
+ for(const side of [-1,1]){
+  const z=side*W*.39;
+  box(p,.13,.15,.42,front+.09,hoodY-.10,z,white);
+  box(p,.14,.055,.40,front+.16,hoodY-.20,z,metal('#b6e8f4',.1));
+  box(p,.12,.22,.38,rear-.08,.40,z,red);
+  box(p,.13,.12,.30,front+.1,-.32,z,trim);
+ }
+ box(p,.12,.20,W*.86,front+.12,-.38,0,trim);
+ box(p,.11,.20,W*.85,rear-.1,-.38,0,trim);
+ if(hilux){
+  // Open pickup bed, dark floor and raised tailgate.
+  box(p,2.0,.07,W*.81,-1.92,.51,0,trim);
+  for(const side of [-1,1])box(p,2.12,.36,.11,-1.95,.65,side*W*.46,paint);
+  box(p,.13,.45,W*.91,rear+.05,.59,0,paint);
+  box(p,.10,.055,W*.58,rear-.08,.54,0,chrome);
+  box(p,.12,.13,W*.66,front+.19,-.32,0,chrome);
+ }else{
+  // Rear hatch and roof rails distinguish the crossovers.
+  box(p,.07,.06,W*.7,rear-.07,top-.48,0,trim);
+  for(const side of [-1,1])box(p,land?3.35:2.75,.07,.08,-.5,top+.045,side*W*.40,trim);
+  if(land){box(p,.1,.11,W*.74,front+.19,-.3,0,chrome);box(p,.09,.24,W*.64,rear-.09,.28,0,glassSide)}
+  else{box(p,.08,.09,W*.68,rear-.10,.16,0,chrome)}
+ }
+ addPanelZones(p,L,W,land?3.55:rav?3.25:2.35,top-hoodY,hilux?.95:rav?-.18:-.17,hoodY+.35);
+}
+
+function build(type){scene.remove(vehicle);vehicle.traverse(o=>{if(o.isMesh)o.geometry.dispose()});vehicle=new THREE.Group();scene.add(vehicle);paint=metal($('paint').value);const p=vehicle;if(['hilux','rav4','landcruiser'].includes(type)){buildToyota(type,p);$('status').textContent=$('vehicle').selectedOptions[0].text+' valgt. Mer detaljert konseptmodell.';return;}let L=5.7,W=2.1,H=.55,roofL=2.45,roofH=.85,roofX=-.3,axles=[-1.85,1.85],radius=.48;
+if(type==='suv'){L=5.9;W=2.3;H=.75;roofL=3.3;roofH=1.12;roofX=-.25;radius=.56;axles=[-1.9,1.9]}
+if(type==='van'){L=6.3;W=2.3;H=.75;roofL=4.5;roofH=1.55;roofX=-.5;radius=.51;axles=[-2.05,2.05]}
+if(type==='transporter'){L=5.85;W=2.15;H=.72;roofL=4.05;roofH=1.45;roofX=-.32;radius=.51;axles=[-1.88,1.86]}
+if(type==='pickup'){L=6.4;W=2.25;H=.78;roofL=2.35;roofH=1.05;roofX=1.05;radius=.54;axles=[-2.1,2.1]}
+if(type==='hilux'){L=6.1;W=2.24;H=.81;roofL=2.35;roofH=1.07;roofX=.95;radius=.57;axles=[-1.95,1.9]}
+if(type==='amarok'){L=6.25;W=2.34;H=.8;roofL=2.5;roofH=1.04;roofX=.9;radius=.58;axles=[-2.02,1.97]}
+if(type==='rav4'){L=5.55;W=2.25;H=.73;roofL=3.25;roofH=1.04;roofX=-.18;radius=.54;axles=[-1.78,1.78]}
+if(type==='landcruiser'){L=6.0;W=2.38;H=.85;roofL=3.55;roofH=1.27;roofX=-.17;radius=.61;axles=[-1.93,1.93]}
+if(type==='sprinter'){L=7.55;W=2.42;H=.79;roofL=5.95;roofH=1.95;roofX=-.3;radius=.55;axles=[-2.55,2.55]}
+if(type==='transit'){L=6.9;W=2.38;H=.77;roofL=5.2;roofH=1.73;roofX=-.3;radius=.54;axles=[-2.28,2.27]}
+if(type==='truck'){L=8.5;W=2.6;H=.9;roofL=2.3;roofH=1.9;roofX=2.55;radius=.62;axles=[-3.15,-2.35,2.85]}
+if(type==='bus'){L=9.1;W=2.65;H=.85;roofL=8.5;roofH=1.95;roofX=0;radius=.58;axles=[-3.25,3.15]}
+box(p,L,H,W,0,-.12,0,paint);box(p,roofL,roofH,W*.91,roofX,H/2+roofH/2-.12,0,paint);
+const roofY=H/2+roofH-.12;box(p,roofL*.93,.07,W*.84,roofX,roofY,0,paint);
+const windowY=H/2+roofH*.52-.12;const windowH=roofH*.48;
+for(const side of [-1,1]){const z=side*W*.46;box(p,roofL*.75,windowH,.025,roofX,windowY,z,glass);for(const x of [roofX-roofL*.12,roofX+roofL*.22])box(p,.07,windowH+.04,.07,x,windowY,z,paint);for(const x of axles)wheel(p,x,side*(W/2+.09),radius);box(p,L*.82,.05,.045,0,.04,side*(W/2+.018),silver)}
+box(p,.08,H*.38,W*.78,L/2+.04,-.06,0,silver);box(p,.08,H*.38,W*.78,-L/2-.04,-.06,0,silver);
+for(const side of [-1,1]){box(p,.08,.17,.32,L/2+.085,.06,side*W*.34,white);box(p,.08,.16,.33,-L/2-.085,.06,side*W*.34,red)}
+if(type==='transporter'){box(p,.09,.35,W*.58,L/2+.095,.03,0,dark);for(let i=-2;i<=2;i++)box(p,.11,.035,W*.48,L/2+.15,-.02+i*.055,0,silver);box(p,.07,.22,W*.72,-L/2-.09,.15,0,glass);for(const side of [-1,1])box(p,1.12,.035,.045,-.78,.16,side*(W/2+.04),silver)}
+if(['hilux','amarok','rav4','landcruiser'].includes(type)){box(p,.10,.32,W*.65,L/2+.09,.03,0,dark);for(let i=-2;i<=2;i++)box(p,.11,.04,W*.56,L/2+.15,i*.052,0,silver)}
+if(['sprinter','transit'].includes(type)){box(p,.08,.42,W*.65,L/2+.09,.17,0,dark);box(p,.09,.35,W*.72,-L/2-.08,.2,0,glass)}
+if(['pickup','hilux','amarok'].includes(type)){box(p,2.95,.12,W*.91,-1.6,.29,0,dark);for(const side of [-1,1])box(p,2.95,.36,.08,-1.6,.43,side*W*.44,paint)}
+if(type==='truck'){box(p,5.45,1.9,W*.94,-1.5,1.05,0,metal('#dbe4eb'));box(p,5.5,.09,W*.95,-1.5,2.03,0,silver)}
+if(type==='bus'){for(let i=-3;i<=3;i++)box(p,.07,.85,.06,i*1.04,1.28,W*.46,paint),box(p,.07,.85,.06,i*1.04,1.28,-W*.46,paint)}
+addPanelZones(p,L,W,roofL,roofH,roofX,H);$('status').textContent=$('vehicle').selectedOptions[0].text+' valgt.'}
+function orient(){camera.position.set(dist*Math.sin(az)*Math.cos(el),dist*Math.sin(el)+.5,dist*Math.cos(az)*Math.cos(el));camera.lookAt(0,.5,0)}
+function setView(v){const angles={perspective:[.65,.28],front:[Math.PI/2,.08],back:[-Math.PI/2,.08],left:[0,.08],right:[Math.PI,.08],top:[.65,1.53]};[az,el]=angles[v]||angles.perspective;orient()}
+$('vehicle').addEventListener('change',()=>{build($('vehicle').value);refreshMeasure()});$('paint').addEventListener('input',()=>build($('vehicle').value));$('view').addEventListener('change',()=>setView($('view').value));$('left').addEventListener('click',()=>{az-=Math.PI/4;orient()});$('right').addEventListener('click',()=>{az+=Math.PI/4;orient()});$('reset').addEventListener('click',()=>{auto=false;syncAuto();dist=12;$('view').value='perspective';setView('perspective')});function syncAuto(){$('auto').textContent=auto?'Stopp automatisk rotasjon':'Start automatisk rotasjon';$('auto').setAttribute('aria-pressed',String(auto))}$('auto').addEventListener('click',()=>{auto=!auto;syncAuto()});
+const canvas=renderer.domElement;canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY};canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointermove',e=>{if(!drag)return;az-=(e.clientX-drag.x)*.009;el=Math.max(-1.45,Math.min(1.53,el+(e.clientY-drag.y)*.007));drag={...drag,x:e.clientX,y:e.clientY};orient()});canvas.addEventListener('pointerup',e=>{if(drag&&Math.hypot(e.clientX-drag.startX,e.clientY-drag.startY)<7)selectPanelAt(e.clientX,e.clientY);drag=null});canvas.addEventListener('pointercancel',()=>drag=null);canvas.addEventListener('wheel',e=>{e.preventDefault();dist=Math.max(5,Math.min(25,dist+e.deltaY*.012));orient()},{passive:false});let pinch=null;canvas.addEventListener('touchmove',e=>{if(e.touches.length===2){const a=e.touches[0],b=e.touches[1],d=Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY);if(pinch!==null)dist=Math.max(5,Math.min(25,dist*pinch/d));pinch=d;orient()}},{passive:true});canvas.addEventListener('touchend',()=>pinch=null);
+function resize(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(stage);build('sedan');refreshMeasure();orient();resize();let last=0;renderer.setAnimationLoop(t=>{if(auto){az+=(t-last)*.00035;orient()}last=t;renderer.render(scene,camera)});
+</script></body></html>
