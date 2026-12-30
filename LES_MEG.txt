@@ -1,0 +1,9 @@
+FoliePlan - samlet bilsok (integrasjonstillegg)
+
+1. Legg folieplan-samlet-sok.js ved siden av 3d.html og 3d.js.
+2. Legg til denne linjen rett foran </body> i 3d.html:
+   <script src="folieplan-samlet-sok.js?v=1" defer></script>
+3. Behold din eksisterende 3d.js og 3d.html. Ingen prosjektdata endres.
+4. Test pa GitHub Pages eller localhost. Et felles sok vises over bibliotekene.
+
+Modulen flytter eksisterende bibliotekseksjoner under ett sok og starter begge sokene med samme verdier. Eksisterende lokale og Sketchfab-resultater vises i hver sin gruppe. Den er laget for sidens norske seksjonstitler, og bor testes mot din nyeste 3d.html. Filtrering av Sketchfab-treff avhenger av den eksisterende 3d.js-versjonen. Eksterne modeller ma fortsatt lastes ned og importeres manuelt.
