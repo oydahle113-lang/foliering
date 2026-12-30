@@ -153,33 +153,28 @@ $('clearYearFilters').addEventListener('click',()=>{$('libraryYearFilter').value
 
 
 // Sketchfab public search and 3D preview. No API key or model downloads.
-(function(){
- const target=document.getElementById('libraryChoice');
- if(!target)return;
- const panel=document.createElement('section');panel.id='sketchfab-search';
- panel.style.cssText='padding:15px;margin:14px 0;border:1px solid #56718a;border-radius:12px;background:#1b324a';
- panel.innerHTML=`<h3>Finn gratis 3D-modell (Sketchfab)</h3><label for="sf-query">Bilmodell</label><input id="sf-query" type="search" value="Toyota Hilux 2022" maxlength="100" style="width:100%;padding:9px"><button type="button" id="sf-search" style="margin-top:9px">Søk</button><p id="sf-status" role="status" aria-live="polite"></p><div id="sf-results"></div><iframe id="sf-preview" title="Sketchfab 3D-forhåndsvisning" hidden loading="lazy" allow="autoplay;fullscreen;xr-spatial-tracking" allowfullscreen style="width:100%;height:380px;border:0;margin-top:12px"></iframe><p style="font-size:12px">Forhåndsvisning er ikke koblet til prosjektmål. Nedlasting skjer på Sketchfab og krever riktig lisens.</p>`;
- const parent=target.closest('.card')||target.parentElement;parent.insertAdjacentElement('afterend',panel);
- const el=id=>panel.querySelector('#'+id),button=el('sf-search');
- async function search(){
-  const q=el('sf-query').value.trim();const results=el('sf-results');results.replaceChildren();el('sf-preview').hidden=true;
-  if(q.length<2){el('sf-status').textContent='Skriv minst to tegn.';return;}
-  button.disabled=true;el('sf-status').textContent='Søker...';
-  try{
-   const url=new URL('https://api.sketchfab.com/v3/models');url.searchParams.set('search',q);url.searchParams.set('downloadable','true');url.searchParams.set('count','12');
-   const res=await fetch(url);if(!res.ok)throw Error('HTTP '+res.status);
-   const data=await res.json();const models=Array.isArray(data.results)?data.results:[];
-   el('sf-status').textContent=models.length?models.length+' treff. Kontroller lisensen før bruk.':'Ingen treff.';
-   for(const model of models){if(!/^[a-f0-9]{32}$/i.test(model.uid||''))continue;
-    const row=document.createElement('div');row.style.cssText='padding:10px 0;border-bottom:1px solid #456078';
-    const title=document.createElement('strong');title.textContent=model.name||'Uten navn';
-    const info=document.createElement('p');info.style.fontSize='12px';info.textContent='Lisens: '+(model.license?.label||model.license?.slug||'Se Sketchfab')+' | Skaper: '+(model.user?.displayName||model.user?.username||'Ukjent');
-    const show=document.createElement('button');show.type='button';show.textContent='Vis 3D';show.addEventListener('click',()=>{el('sf-preview').src='https://sketchfab.com/models/'+model.uid+'/embed';el('sf-preview').hidden=false;});
-    const link=document.createElement('a');link.href='https://sketchfab.com/models/'+model.uid;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' Åpne / last ned';link.style.color='#8feaff';
-    row.append(title,info,show,link);results.append(row);
-   }
-  }catch(e){el('sf-status').textContent='Direkte søk ble blokkert. Bruk Sketchfab-lenken:';const a=document.createElement('a');a.href='https://sketchfab.com/search?type=models&features=downloadable&q='+encodeURIComponent(q);a.target='_blank';a.rel='noopener noreferrer';a.textContent='Søk på Sketchfab';a.style.color='#8feaff';results.append(a)}
-  finally{button.disabled=false}
- }
- button.addEventListener('click',search);el('sf-query').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
-})();
+  (function(){
+  const target=document.getElementById('libraryChoice');if(!target)return;
+  const panel=document.createElement('section');panel.id='sketchfab-search';panel.style.cssText='padding:15px;margin:14px 0;border:1px solid #56718a;border-radius:12px;background:#1b324a';
+  panel.innerHTML=`<h3>Finn 3D-bilmodell (Sketchfab)</h3><div class="row"><label style="flex:1">Bilmerke<input id="sf-make" value="Toyota" placeholder="Toyota"></label><label style="flex:1">Modell<input id="sf-model" value="RAV4" placeholder="RAV4"></label><label style="flex:1">Årsmodell (valgfritt)<input id="sf-year" type="number" min="1900" max="2100" placeholder="2022"></label></div><label><input id="sf-possible" type="checkbox"> Vis også usikre treff</label><button type="button" id="sf-search">Søk etter bil</button><p id="sf-status" role="status" aria-live="polite"></p><div id="sf-results" class="libraryCards"></div><iframe id="sf-preview" title="Sketchfab 3D-forhåndsvisning" hidden loading="lazy" allow="autoplay;fullscreen;xr-spatial-tracking" allowfullscreen style="width:100%;height:380px;border:0;margin-top:12px"></iframe><p class="muted">Treff vurderes etter navn og beskrivelse. Kontroller alltid at modellen er riktig bil og at lisensen tillater bruk.</p>`;
+  (target.closest('.panel')||target.parentElement).insertAdjacentElement('afterend',panel);
+  const el=id=>panel.querySelector('#'+id),button=el('sf-search');let all=[];
+  const normalize=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ');
+  const tokens=s=>normalize(s).split(/\s+/).filter(Boolean);
+  const banned=/\b(pokemon|pikachu|butterfree|anime|character|figurine|minecraft|robot|weapon|gun|fantasy|sculpture|human|person|furniture|chair|toy|lego)\b/i;
+  function rank(m,make,model,year){const title=normalize(m.name),desc=normalize(m.description||''),t=title+' '+desc,brand=normalize(make),variant=normalize(model).replace(/\s+/g,''),compact=t.replace(/\s+/g,''),titleCompact=title.replace(/\s+/g,'');
+   if(banned.test(t))return {score:-99,label:'Ikke relevant'};
+   const brandTitle=tokens(title).includes(brand),brandAny=tokens(t).includes(brand),modelTitle=titleCompact.includes(variant),modelAny=compact.includes(variant);
+   if(!brandAny||!modelAny)return {score:-30,label:'Ikke relevant'};
+   let score=(brandTitle?5:2)+(modelTitle?7:2);
+   if(/\b(car|vehicle|automobile|suv|pickup|truck|toyota|ford|bmw|volkswagen|sedan|hatchback)\b/.test(t))score+=2;
+   if(year&&t.includes(String(year)))score+=2;
+   return {score,label:score>=12?'Sannsynlig riktig bil':'Mulig treff, kontroller'};
+  }
+  function render(){const results=el('sf-results');results.replaceChildren();const make=el('sf-make').value.trim(),model=el('sf-model').value.trim(),year=el('sf-year').value.trim();const scored=all.map(m=>({...m,match:rank(m,make,model,year)})).filter(m=>m.match.score>= (el('sf-possible').checked?0:12)).sort((a,b)=>b.match.score-a.match.score);el('sf-status').textContent=`${scored.length} relevante eller mulige treff av ${all.length} undersøkte. ${all.length&&!scored.length?'Prøv «Vis også usikre treff» eller en annen modellbetegnelse.':''}`;
+   for(const m of scored){if(!/^[a-f0-9]{32}$/i.test(m.uid||''))continue;const card=document.createElement('div');card.className='libraryCard';card.style.padding='10px';const thumbs=m.thumbnails?.images||[];const thumb=thumbs.find(i=>i.width>=180)||thumbs[0];if(thumb?.url&&/^https:\/\//.test(thumb.url)){const img=document.createElement('img');img.src=thumb.url;img.alt='Miniatyr av '+(m.name||'3D-modell');img.loading='lazy';card.append(img)}const title=document.createElement('strong');title.textContent=m.name||'Uten navn';const badge=document.createElement('p');badge.textContent=m.match.label;badge.style.color=m.match.score>=12?'#7bead3':'#ffd78b';const info=document.createElement('p');info.className='muted';info.textContent='Lisens: '+(m.license?.label||m.license?.slug||'Se Sketchfab');const view=document.createElement('button');view.textContent='Vis 3D';view.onclick=()=>{el('sf-preview').src='https://sketchfab.com/models/'+m.uid+'/embed';el('sf-preview').hidden=false};const link=document.createElement('a');link.href='https://sketchfab.com/models/'+m.uid;link.target='_blank';link.rel='noopener noreferrer';link.textContent=' Åpne / last ned';card.append(title,badge,info,view,link);results.append(card)}
+  }
+  async function search(){const make=el('sf-make').value.trim(),model=el('sf-model').value.trim(),year=el('sf-year').value.trim();if(make.length<2||model.length<2)return el('sf-status').textContent='Oppgi både bilmerke og modell.';button.disabled=true;el('sf-status').textContent='Søker...';el('sf-results').replaceChildren();el('sf-preview').hidden=true;
+   try{const url=new URL('https://api.sketchfab.com/v3/models');url.searchParams.set('search',make+' '+model+' car');url.searchParams.set('downloadable','true');url.searchParams.set('count','24');const response=await fetch(url);if(!response.ok)throw Error('HTTP '+response.status);const data=await response.json();all=Array.isArray(data.results)?data.results:[];render()}catch(e){el('sf-status').textContent='Direkte søk er utilgjengelig. Søk på Sketchfab:';const a=document.createElement('a');a.href='https://sketchfab.com/search?type=models&features=downloadable&q='+encodeURIComponent(make+' '+model+' car');a.target='_blank';a.rel='noopener noreferrer';a.textContent='Åpne søket';el('sf-results').append(a)}finally{button.disabled=false}}
+  button.addEventListener('click',search);el('sf-possible').addEventListener('change',render);for(const id of ['sf-make','sf-model','sf-year'])el(id).addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search()}});
+ })();
