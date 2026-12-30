@@ -1,0 +1,17 @@
+FoliePlan smart karosserifiltrering - testmodul
+
+1. Aapne smart-filter-demo.html og test objektnavnene fra GLB-modellen.
+2. For integrering i eksisterende 3d.html, last smart-filter.js FOER 3d.js.
+3. Etter GLBLoader har lastet modellen, kall:
+   const entries = FoliePlanSmartFilter.inspect(gltf.scene);
+   const bodyParts = entries.filter(x => x.category === 'body');
+   const unknown = entries.filter(x => x.category === 'unknown');
+   const excluded = entries.filter(x => x.category === 'excluded');
+4. Vis bare bodyParts i vanlig folieringsliste; legg unknown i egen kontrolliste.
+5. Blokker manuell tilknytning av ekskluderte objekter ved aa sjekke
+   FoliePlanSmartFilter.canAssign(mesh.name, selectedPart).
+6. Behold alle mesh-objekter i 3D-scenen. Bruk unike mesh-identifikatorer
+   ved lagring av koblinger; ikke stol paa at objektnavn er unike.
+
+Merk: Modulen er navnebasert og krever manuell kontroll. Ikke automatisk
+geometrisk klassifisering. Eksisterende 3d.js maa tilpasses for aa bruke den.
